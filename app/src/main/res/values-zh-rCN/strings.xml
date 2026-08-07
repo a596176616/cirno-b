@@ -199,6 +199,10 @@
   <string name="memory_trim_level">内存回收级别</string>
   <string name="memory_trim_gc_enabled">回收后触发 GC</string>
   <string name="memory_trim_throttle">内存回收节流</string>
+  <string name="settings_doze_group">Doze</string>
+  <string name="doze_screen_lock_enabled">锁屏自动进入 Doze</string>
+  <string name="doze_screen_lock_enabled_summary">锁屏后延迟进入深度睡眠并冻结后台应用</string>
+  <string name="doze_delay">Doze 延迟</string>
   <string name="trim_level_running_critical">运行中严重不足 (15)</string>
   <string name="trim_level_ui_hidden">界面已隐藏 (20)</string>
   <string name="trim_level_background">后台 (40)</string>

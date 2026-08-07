@@ -173,6 +173,8 @@ private fun SettingsContent(
     val wakeFreezeDelay = remember { mutableFloatStateOf(globalSettings.wakeFreezeDelay.toFloat()) }
     val networkSpeedThreshold = remember { mutableFloatStateOf(globalSettings.networkSpeedThreshold.toFloat()) }
     val bootFreezeAll = remember { mutableIntStateOf(if (globalSettings.bootFreezeAll) 1 else 0) }
+    val dozeOnScreenLockEnabled = remember { mutableIntStateOf(if (globalSettings.dozeOnScreenLockEnabled) 1 else 0) }
+    val dozeDelay = remember { mutableFloatStateOf(globalSettings.dozeDelay.toFloat()) }
     val compactionEnabled = remember { mutableIntStateOf(if (globalSettings.compactionEnabled) 1 else 0) }
     val compactionDelay = remember { mutableFloatStateOf(globalSettings.compactionDelay.toFloat()) }
     val compactionThrottle = remember { mutableFloatStateOf(globalSettings.compactionThrottle.toFloat()) }
@@ -271,6 +273,8 @@ private fun SettingsContent(
         }
         memoryTrimGcEnabled.intValue = if (globalSettings.memoryTrimGcEnabled) 1 else 0
         memoryTrimThrottle.floatValue = globalSettings.memoryTrimThrottle.toFloat()
+        dozeOnScreenLockEnabled.intValue = if (globalSettings.dozeOnScreenLockEnabled) 1 else 0
+        dozeDelay.floatValue = globalSettings.dozeDelay.toFloat()
     }
 
     val backupLauncher = rememberLauncherForActivityResult(
@@ -671,6 +675,49 @@ private fun SettingsContent(
                                 },
                                 valueRange = 60f..1800f,
                                 steps = 57,
+                                modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    SmallTitle(text = stringResource(R.string.settings_doze_group))
+                    CirnoCard(modifier = Modifier.padding(12.dp)) {
+                        SwitchPreference(
+                            title = stringResource(R.string.doze_screen_lock_enabled),
+                            summary = stringResource(R.string.doze_screen_lock_enabled_summary),
+                            checked = dozeOnScreenLockEnabled.intValue == 1,
+                            onCheckedChange = {
+                                val previous = globalSettings.dozeOnScreenLockEnabled
+                                dozeOnScreenLockEnabled.intValue = if (it) 1 else 0
+                                globalSettings.dozeOnScreenLockEnabled = it
+                                saveGlobalSettingsAsync("Doze 设置更新失败") {
+                                    globalSettings.dozeOnScreenLockEnabled = previous
+                                    dozeOnScreenLockEnabled.intValue = if (previous) 1 else 0
+                                }
+                            }
+                        )
+                        if (dozeOnScreenLockEnabled.intValue == 1) {
+                            Text(
+                                text = stringResource(R.string.doze_delay) + " | " + dozeDelay.floatValue.toInt() + " s",
+                                modifier = Modifier.padding(17.dp),
+                            )
+                            Slider(
+                                value = dozeDelay.floatValue,
+                                onValueChange = {
+                                    dozeDelay.floatValue = it
+                                },
+                                onValueChangeFinished = {
+                                    val previous = globalSettings.dozeDelay
+                                    globalSettings.dozeDelay = dozeDelay.floatValue.toInt().coerceIn(1, 120)
+                                    saveGlobalSettingsAsync("Doze 延迟更新失败") {
+                                        globalSettings.dozeDelay = previous
+                                        dozeDelay.floatValue = previous.toFloat()
+                                    }
+                                },
+                                valueRange = 1f..120f,
+                                steps = 118,
                                 modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
                             )
                         }

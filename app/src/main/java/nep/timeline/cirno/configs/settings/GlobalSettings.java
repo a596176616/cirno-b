@@ -20,6 +20,8 @@ public class GlobalSettings {
     public int wakeFreezeDelay = 30;
     public int networkSpeedThreshold = 102400;
     public boolean bootFreezeAll = false;
+    public boolean dozeOnScreenLockEnabled = false;
+    public int dozeDelay = 20;
     public boolean compactionEnabled = true;
     public int compactionDelay = 8;
     public int compactionThrottle = 10;
@@ -68,6 +70,9 @@ public class GlobalSettings {
         }
         if (settings.wakeFreezeDelay < 1) {
             settings.wakeFreezeDelay = 30;
+        }
+        if (settings.dozeDelay < 1) {
+            settings.dozeDelay = 20;
         }
         if (settings.compactionDelay < 1) {
             settings.compactionDelay = 8;

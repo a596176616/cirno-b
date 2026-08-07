@@ -21,6 +21,7 @@ import nep.timeline.cirno.hooks.android.camera.CameraBinderDiedHook;
 import nep.timeline.cirno.hooks.android.camera.CameraStateHook;
 import nep.timeline.cirno.hooks.android.credentials.CredentialManagerServiceImplHook;
 import nep.timeline.cirno.hooks.android.credentials.CredentialRequestSessionFinishHook;
+import nep.timeline.cirno.hooks.android.doze.DozeHook;
 import nep.timeline.cirno.hooks.android.freeze.FreezeHookManager;
 import nep.timeline.cirno.hooks.android.optimizer.CacheEnableFreezerHook;
 import nep.timeline.cirno.hooks.android.optimizer.CacheOnOomAdjustChangedHook;
@@ -103,6 +104,8 @@ public class AndroidHooks {
         new AutostartBlockHook(classLoader);
         // WakeLock
         new WakeLockHook(classLoader);
+        // Doze
+        new DozeHook(classLoader);
         // Activity
         new ActivityManagerServiceHook(classLoader);
         new ActivityManagerSystemReadyHook(classLoader);

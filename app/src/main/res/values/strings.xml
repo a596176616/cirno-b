@@ -199,6 +199,10 @@
   <string name="memory_trim_level">Memory reclaim level</string>
   <string name="memory_trim_gc_enabled">Trigger GC after reclaim</string>
   <string name="memory_trim_throttle">Memory reclaim throttle</string>
+  <string name="settings_doze_group">Doze</string>
+  <string name="doze_screen_lock_enabled">Auto enter Doze on screen lock</string>
+  <string name="doze_screen_lock_enabled_summary">Enter deep sleep and freeze background apps after screen off</string>
+  <string name="doze_delay">Doze delay</string>
   <string name="trim_level_running_critical">Running Critical (15)</string>
   <string name="trim_level_ui_hidden">UI Hidden (20)</string>
   <string name="trim_level_background">Background (40)</string>
