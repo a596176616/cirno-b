@@ -5,6 +5,9 @@ import android.os.Handler;
 import android.os.Process;
 import android.view.Display;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import nep.timeline.cirno.GlobalVars;
@@ -25,6 +28,7 @@ public class DozeService {
     private static volatile AppRecord screenOffForegroundApp;
     private static final Handler handler = Handlers.makeHandler("Doze");
     private static final Runnable dozeRunnable = DozeService::enterDoze;
+    private static final Runnable exitDozeRunnable = DozeService::exitDoze;
 
     private DozeService() {
     }
@@ -48,7 +52,7 @@ public class DozeService {
 
         if (on) {
             handler.removeCallbacks(dozeRunnable);
-            exitDoze();
+            handler.post(exitDozeRunnable);
         } else {
             if (!isEnabled())
                 return;
@@ -71,7 +75,11 @@ public class DozeService {
             return;
 
         syncWhitelistRemoval();
+        if (screenOn)
+            return;
         if (!deepDoze())
+            return;
+        if (screenOn)
             return;
 
         freezeBackgroundApps();
@@ -80,21 +88,24 @@ public class DozeService {
     private static boolean deepDoze() {
         try {
             Object instance = deviceIdleController;
-            CakeReflection.setBooleanField(instance, "mDeepEnabled", true);
-            CakeReflection.setBooleanField(instance, "mForceIdle", true);
-            CakeReflection.callMethod(instance, "becomeInactiveIfAppropriateLocked");
+            Object lock = getDeviceIdleLock(instance);
+            synchronized (lock) {
+                CakeReflection.setBooleanField(instance, "mDeepEnabled", true);
+                CakeReflection.setBooleanField(instance, "mForceIdle", true);
+                CakeReflection.callMethod(instance, "becomeInactiveIfAppropriateLocked");
 
-            int stateIdle = CakeReflection.getStaticIntField(instance.getClass(), "STATE_IDLE");
-            int state = CakeReflection.getIntField(instance, "mState");
-            int guard = 0;
-            while (state != stateIdle && guard++ < STATE_MACHINE_MAX_STEPS) {
-                CakeReflection.callMethod(instance, "stepIdleStateLocked", "android");
-                int next = CakeReflection.getIntField(instance, "mState");
-                if (next == state) {
-                    Log.w("Doze 状态机无法推进，放弃强制进入");
-                    return false;
+                int stateIdle = CakeReflection.getStaticIntField(instance.getClass(), "STATE_IDLE");
+                int state = CakeReflection.getIntField(instance, "mState");
+                int guard = 0;
+                while (state != stateIdle && guard++ < STATE_MACHINE_MAX_STEPS) {
+                    CakeReflection.callMethod(instance, "stepIdleStateLocked", "android");
+                    int next = CakeReflection.getIntField(instance, "mState");
+                    if (next == state) {
+                        Log.w("Doze 状态机无法推进，放弃强制进入");
+                        return false;
+                    }
+                    state = next;
                 }
-                state = next;
             }
 
             dozeForced = true;
@@ -117,10 +128,23 @@ public class DozeService {
         dozeForced = false;
 
         try {
-            CakeReflection.callMethod(deviceIdleController, "exitForceIdleLocked");
+            Object instance = deviceIdleController;
+            Object lock = getDeviceIdleLock(instance);
+            synchronized (lock) {
+                CakeReflection.callMethod(instance, "exitForceIdleLocked");
+            }
             Log.i("Doze 已退出");
         } catch (Throwable e) {
             Log.e("Doze 退出失败", e);
+        }
+    }
+
+    private static Object getDeviceIdleLock(Object instance) {
+        try {
+            Object lock = CakeReflection.getObjectField(instance, "mLock");
+            return lock != null ? lock : instance;
+        } catch (Throwable ignored) {
+            return instance;
         }
     }
 
@@ -145,19 +169,34 @@ public class DozeService {
             return;
 
         try {
-            Object whitelist = CakeReflection.getObjectField(instance, "mPowerSaveWhitelistUserApps");
-            if (!(whitelist instanceof Set<?> set) || set.isEmpty())
-                return;
+            Object lock = getDeviceIdleLock(instance);
+            List<WhitelistEntry> snapshot = new ArrayList<>();
+            synchronized (lock) {
+                Object whitelist = CakeReflection.getObjectField(instance, "mPowerSaveWhitelistUserApps");
+                if (whitelist instanceof Map<?, ?> map) {
+                    for (Map.Entry<?, ?> entry : map.entrySet()) {
+                        if (!(entry.getKey() instanceof String pkg))
+                            continue;
+                        int userId = entry.getValue() instanceof Number number ? number.intValue() : 0;
+                        snapshot.add(new WhitelistEntry(pkg, userId));
+                    }
+                } else if (whitelist instanceof Set<?> set) {
+                    for (Object item : set) {
+                        if (item instanceof String pkg)
+                            snapshot.add(new WhitelistEntry(pkg, 0));
+                    }
+                }
+            }
 
-            for (Object item : set) {
-                if (!(item instanceof String pkg))
-                    continue;
-                AppRecord appRecord = AppService.get(pkg, 0);
+            for (WhitelistEntry entry : snapshot) {
+                AppRecord appRecord = AppService.get(entry.packageName, entry.userId);
                 if (appRecord == null)
                     continue;
                 if (FreezeExemptionChecker.check(appRecord) == null) {
-                    CakeReflection.callMethod(instance, "removePowerSaveWhitelistAppInternal", pkg);
-                    Log.i("Doze 目标应用移出白名单 " + pkg);
+                    synchronized (lock) {
+                        CakeReflection.callMethod(instance, "removePowerSaveWhitelistAppInternal", entry.packageName);
+                    }
+                    Log.i("Doze 目标应用移出白名单 " + entry.packageName);
                 }
             }
         } catch (Throwable e) {
@@ -166,14 +205,28 @@ public class DozeService {
     }
 
     public static boolean shouldBlockWhitelistAdd(String pkg) {
-        if (!isEnabled() || pkg == null)
-            return false;
-
         int uid = Binder.getCallingUid();
         if (uid < Process.FIRST_APPLICATION_UID)
             return false;
 
-        AppRecord appRecord = AppService.get(pkg, PKGUtils.getUserId(uid));
+        return shouldBlockWhitelistAdd(pkg, PKGUtils.getUserId(uid));
+    }
+
+    public static boolean shouldBlockWhitelistAdd(String pkg, int userId) {
+        if (!isEnabled() || pkg == null)
+            return false;
+
+        AppRecord appRecord = AppService.get(pkg, userId);
         return appRecord != null && FreezeExemptionChecker.check(appRecord) == null;
+    }
+
+    private static final class WhitelistEntry {
+        final String packageName;
+        final int userId;
+
+        WhitelistEntry(String packageName, int userId) {
+            this.packageName = packageName;
+            this.userId = userId;
+        }
     }
 }
