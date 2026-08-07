@@ -40,6 +40,7 @@ jobs:
       - uses: r0adkll/sign-android-release@v1
         name: Sign app APK
         id: sign_app
+        if: ${{ secrets.SIGNING_KEY != '' && secrets.ALIAS != '' && secrets.KEY_STORE_PASSWORD != '' }}
         with:
           releaseDirectory: app/build/outputs/apk/release
           signingKeyBase64: ${{ secrets.SIGNING_KEY }}
@@ -52,8 +53,13 @@ jobs:
         id: rename
         run: |
           VERSION=$(jq -r '.elements[0].versionName // "unknown"' app/build/outputs/apk/release/output-metadata.json)
+          if [ -n "${{ steps.sign_app.outputs.signedReleaseFile }}" ]; then
+            SRC="${{ steps.sign_app.outputs.signedReleaseFile }}"
+          else
+            SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
+          fi
           NEW_NAME="Cirno-${VERSION}-${{ github.run_number }}.apk"
-          cp "${{ steps.sign_app.outputs.signedReleaseFile }}" "$NEW_NAME"
+          cp "$SRC" "$NEW_NAME"
           echo "new_file=$NEW_NAME" >> $GITHUB_OUTPUT
 
       - name: Upload Release APK
@@ -64,6 +70,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Publish to Telegram via bot
+        if: ${{ secrets.TG_BOT_TOKEN != '' && secrets.TG_CHAT_ID != '' && steps.sign_app.outcome == 'success' }}
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
