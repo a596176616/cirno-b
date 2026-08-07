@@ -3,12 +3,12 @@ name: Android CI
 on:
   workflow_dispatch:
   push:
-    branches: ["main", "codex/zode"]
+    branches: ["codex/zode"]
     paths:
       - "app/**"
       - ".github/workflows/android.yml"
   pull_request:
-    branches: ["main", "codex/zode"]
+    branches: ["codex/zode"]
     paths:
       - "app/**"
       - ".github/workflows/android.yml"
