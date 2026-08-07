@@ -37,10 +37,30 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew :app:assembleRelease
 
+      - name: Check CI secrets
+        id: secrets
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          if [ -n "$SIGNING_KEY" ] && [ -n "$ALIAS" ] && [ -n "$KEY_STORE_PASSWORD" ]; then
+            echo "signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signing=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$TG_BOT_TOKEN" ] && [ -n "$TG_CHAT_ID" ]; then
+            echo "telegram=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "telegram=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: r0adkll/sign-android-release@v1
         name: Sign app APK
         id: sign_app
-        if: ${{ secrets.SIGNING_KEY != '' && secrets.ALIAS != '' && secrets.KEY_STORE_PASSWORD != '' }}
+        if: steps.secrets.outputs.signing == 'true'
         with:
           releaseDirectory: app/build/outputs/apk/release
           signingKeyBase64: ${{ secrets.SIGNING_KEY }}
@@ -70,7 +90,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Publish to Telegram via bot
-        if: ${{ secrets.TG_BOT_TOKEN != '' && secrets.TG_CHAT_ID != '' && steps.sign_app.outcome == 'success' }}
+        if: steps.secrets.outputs.telegram == 'true' && steps.sign_app.outcome == 'success'
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
