@@ -60,17 +60,6 @@ public class FreezeExemptionCheckerTest {
         return GlobalVars.applicationSettings;
     }
 
-    private static AppRecord newRecordWithUserId(int userId) {
-        ApplicationInfo info = new ApplicationInfo();
-        info.packageName = "com.test.app";
-        info.uid = 10001;
-        info.flags = 0;
-        try (MockedStatic<PKGUtils> pkg = mockStatic(PKGUtils.class)) {
-            pkg.when(() -> PKGUtils.getUserId(anyInt())).thenReturn(userId);
-            return new AppRecord(info);
-        }
-    }
-
     /** 默认数据源：无障碍/自动填充/凭据 均无会话 */
     private void withDataMocks(Runnable body) {
         try (MockedStatic<AccessibilityServiceData> acc = mockStatic(AccessibilityServiceData.class);
