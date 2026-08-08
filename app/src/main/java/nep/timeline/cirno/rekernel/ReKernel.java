@@ -227,7 +227,7 @@ public class ReKernel {
         setAvailableReKernel(hasKernel, hasEbpf);
     }
 
-    private static boolean hasAvailableReKernel(String value, String type) {
+    public static boolean hasAvailableReKernel(String value, String type) {
         if (value == null || value.isEmpty() || "0".equals(value)) {
             return false;
         }
