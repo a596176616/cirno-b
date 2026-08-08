@@ -27,17 +27,6 @@ public class Handlers {
     public static final Handler broadcast = makeHandlerBackground("Broadcast");
     public static final Handler hookDebug = makeHandlerBackground("HookDebug");
 
-    public static Handler makeHandlerForeground(String str) {
-        return makeHandlerForeground(str, false);
-    }
-
-    public static Handler makeHandlerForeground(String str, boolean async) {
-        if (async)
-            return Handler.createAsync(makeLooperForeground(str));
-        else
-            return new Handler(makeLooperForeground(str));
-    }
-
     public static Handler makeHandler(String str) {
         return makeHandler(str, false);
     }
@@ -57,14 +46,6 @@ public class Handlers {
         if (async)
             return Handler.createAsync(makeLooperBackground(str));
         else return new Handler(makeLooperBackground(str));
-    }
-
-    public static Looper makeLooperForeground(String str) {
-        HandlerThread handlerThread = new HandlerThread(GlobalVars.TAG + "-" + str, Process.THREAD_PRIORITY_FOREGROUND);
-        handlerThread.setUncaughtExceptionHandler((t, e) -> Log.e("线程 " + t.getName() + " 出现异常: " + e));
-        handlerThread.start();
-        THREADS.add(handlerThread);
-        return handlerThread.getLooper();
     }
 
     public static Looper makeLooperBackground(String str) {
