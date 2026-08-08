@@ -10,6 +10,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -27,7 +28,7 @@ fun App(
     appUiStateViewModel: AppUiStateViewModel,
 ) {
     val appState by appUiStateViewModel.state.collectAsStateWithLifecycle()
-    val xposedServiceState by derivedStateOf { XposedServiceStatus.state.value }
+    val xposedServiceState by remember { derivedStateOf { XposedServiceStatus.state.value } }
     val xposedCheckMessage = rememberSaveable { mutableStateOf<String?>(null) }
 
     val xposedCheckFailureMessage = when {
