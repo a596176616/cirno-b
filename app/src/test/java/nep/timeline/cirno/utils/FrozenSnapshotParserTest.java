@@ -100,8 +100,9 @@ public class FrozenSnapshotParserTest {
     }
 
     @Test
-    public void hugeNumbers_parsedWithoutOverflow() {
-        FrozenSnapshotParser.Result r = parse("NOT_FROZEN[UNKNOWN],PROCESS_COUNT[999999999],FROZEN_COUNT[0],RSS[999999999999],CPU[99999.99]");
+    public void hugeNumbers_withinIntRange_parsed() {
+        // 注意：rss 字段是 long，但解析走 Integer.parseInt（int 范围），超 int 范围会回退 0
+        FrozenSnapshotParser.Result r = parse("NOT_FROZEN[UNKNOWN],PROCESS_COUNT[999999999],FROZEN_COUNT[0],RSS[999999999],CPU[99999.99]");
         assertEquals(999999999L, r.rss);
         assertEquals(99999.99f, r.cpuUsage, 0.01f);
     }

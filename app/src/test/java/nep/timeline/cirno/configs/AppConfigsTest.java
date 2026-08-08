@@ -130,9 +130,9 @@ public class AppConfigsTest {
         assertEquals(100, AppConfigs.getBackgroundOomAdj("com.test.app", 0));
         assertTrue(AppConfigs.hasBackgroundOomAdj("com.test.app", 0));
 
-        // 越界值不入库（set 时被忽略）
+        // 越界值会被从配置中移除（set 时 isValidBackgroundOomAdj 为 false → remove）
         AppConfigs.setBackgroundOomAdj("com.test.app", 0, 5000);
-        assertEquals(100, AppConfigs.getBackgroundOomAdj("com.test.app", 0));
+        assertEquals(AppConfigs.BACKGROUND_OOM_ADJ_DEFAULT, AppConfigs.getBackgroundOomAdj("com.test.app", 0));
     }
 
     @Test

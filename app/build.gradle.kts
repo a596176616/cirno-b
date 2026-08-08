@@ -83,7 +83,7 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.0")
     implementation("top.yukonga.miuix.kmp:miuix-navigation3-ui:0.9.2")
     testImplementation(libs.junit)
-    testImplementation("org.mockito:mockito-core:5.14.2")
+    testImplementation("org.mockito:mockito-core:5.23.0")
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

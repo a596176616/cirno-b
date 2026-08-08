@@ -153,6 +153,6 @@ public class ConfigParseTest {
 
         assertTrue(restored.blackApps.contains("com.test#0"));
         assertEquals(100, (int) restored.backgroundOomAdjApps.get("com.test#0"));
-        assertNull(restored.whiteApps); // JSON 里没有 → Gson 不初始化（这是模型本身的容错点）
+        assertNotNull(restored.whiteApps); // Gson 序列化空集合输出 []，反序列化得到空集合（非 null）
     }
 }
