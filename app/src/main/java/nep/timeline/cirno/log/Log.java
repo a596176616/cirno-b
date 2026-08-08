@@ -17,7 +17,7 @@ import nep.timeline.cirno.utils.RWUtils;
 
 public class Log {
     private static final String SIGNAL_FILE_LOG_ERROR = "file_log_error";
-    private final static SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.JAPAN);
+    private final static SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT);
     private final static File currentLog = new File(GlobalVars.LOG_DIR, "current.log");
 
     static {
