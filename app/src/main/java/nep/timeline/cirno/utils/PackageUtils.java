@@ -416,70 +416,16 @@ public class PackageUtils {
     }
 
     private static FrozenSnapshot parseFrozenSnapshot(String value) {
+        FrozenSnapshotParser.Result result = FrozenSnapshotParser.parse(value);
         FrozenSnapshot snapshot = new FrozenSnapshot();
-        if (value == null || value.isEmpty()) {
-            return snapshot;
-        }
-        snapshot.rss = parseIntBetween(value, "RSS[", "]", 0);
-        snapshot.cpuUsage = parseFloatBetween(value, "CPU[", "]", 0f);
-        if (value.startsWith("V2(")) {
-            int slash = value.indexOf('/');
-            int close = value.indexOf(')');
-            if (slash > 3 && close > slash) {
-                snapshot.frozenCount = parseIntSafe(value.substring(3, slash), 0);
-                snapshot.processCount = parseIntSafe(value.substring(slash + 1, close), 0);
-            }
-            snapshot.isFrozen = snapshot.frozenCount > 0;
-            snapshot.compactedCount = parseIntBetween(value, "COMPACTED[", "/", 0);
-            // snapshot.freedKb = parseIntBetween(value, "FREED[", "]", 0); // removed
-            return snapshot;
-        }
-
-        snapshot.isFrozen = false;
-        snapshot.reason = parseStringBetween(value, "NOT_FROZEN[", "]", "UNKNOWN");
-        snapshot.processCount = parseIntBetween(value, "PROCESS_COUNT[", "]", 0);
-        snapshot.frozenCount = parseIntBetween(value, "FROZEN_COUNT[", "]", 0);
+        snapshot.isFrozen = result.isFrozen;
+        snapshot.reason = result.reason;
+        snapshot.processCount = result.processCount;
+        snapshot.frozenCount = result.frozenCount;
+        snapshot.compactedCount = result.compactedCount;
+        snapshot.rss = result.rss;
+        snapshot.cpuUsage = result.cpuUsage;
         return snapshot;
-    }
-
-    private static String parseStringBetween(String source, String start, String end, String fallback) {
-        int i = source.indexOf(start);
-        if (i < 0) {
-            return fallback;
-        }
-        int j = source.indexOf(end, i + start.length());
-        if (j < 0) {
-            return fallback;
-        }
-        return source.substring(i + start.length(), j);
-    }
-
-    private static int parseIntBetween(String source, String start, String end, int fallback) {
-        String v = parseStringBetween(source, start, end, null);
-        if (v == null) {
-            return fallback;
-        }
-        return parseIntSafe(v, fallback);
-    }
-
-    private static int parseIntSafe(String value, int fallback) {
-        try {
-            return Integer.parseInt(value.trim());
-        } catch (NumberFormatException ignored) {
-        }
-        return fallback;
-    }
-
-    private static float parseFloatBetween(String source, String start, String end, float fallback) {
-        String v = parseStringBetween(source, start, end, null);
-        if (v == null) {
-            return fallback;
-        }
-        try {
-            return Float.parseFloat(v.trim());
-        } catch (NumberFormatException ignored) {
-        }
-        return fallback;
     }
 
     private static final class RunningApp {

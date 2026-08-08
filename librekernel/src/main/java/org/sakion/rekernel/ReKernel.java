@@ -145,7 +145,7 @@ public class ReKernel {
 
     // --- Resolver ---
 
-    private static void resolver(Callback.Category category, AsciiView data, Callback callback) {
+    static void resolver(Callback.Category category, AsciiView data, Callback callback) {
         int indexOf = data.indexOf("type");
         int lastIndexOf = data.lastIndexOf(';');
         if (indexOf < 0 || lastIndexOf < 0 || indexOf > lastIndexOf)
@@ -225,7 +225,7 @@ public class ReKernel {
         }
     }
 
-    private static final class AsciiView implements CharSequence {
+    static final class AsciiView implements CharSequence {
         private ByteBuffer buf;
         private int off, len;
         private byte[] scratch = new byte[64];
@@ -290,8 +290,7 @@ public class ReKernel {
             return -1;
         }
     }
-
-    private static final class KvScan {
+    static final class KvScan {
         private final AsciiView s;
         private int start, end;
         private int vStart, vEnd;
