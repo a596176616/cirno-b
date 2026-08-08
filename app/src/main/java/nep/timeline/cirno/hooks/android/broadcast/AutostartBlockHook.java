@@ -101,13 +101,33 @@ public class AutostartBlockHook extends MethodHook {
         };
     }
 
+    private volatile int userIdIndex = -1;
+
     private int getUserIdIndex() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // Android 13+: ResolveIntentHelper has Computer as first param, userId at index 4
-            return 4;
-        } else {
-            // Android 12: PackageManagerService, userId at index 3
-            return 3;
+        int index = userIdIndex;
+        if (index >= 0) {
+            return index;
         }
+        Object[] paramTypes = getTargetParam();
+        int intCount = 0;
+        int lastIntIndex = -1;
+        for (int i = 0; i < paramTypes.length; i++) {
+            if (paramTypes[i] == int.class) {
+                intCount++;
+                lastIntIndex = i;
+            }
+        }
+        if (intCount >= 3) {
+            // Android 15+: filterCallingUid, userId, queryFlags
+            index = lastIntIndex - 1;
+        } else if (intCount == 2) {
+            // Android 12-14: flags/filterCallingUid, userId
+            index = lastIntIndex;
+        } else {
+            // 签名异常时的常量兜底
+            index = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? 4 : 3;
+        }
+        userIdIndex = index;
+        return index;
     }
 }
