@@ -26,7 +26,6 @@ public class NkBinderService {
     private static final long TEMP_UNFREEZE_INTERVAL_MS = 3000L;
     private static final long RECONNECT_BASE_DELAY_MS = 3000L;
     private static final long RECONNECT_MAX_DELAY_MS = 30000L;
-    public static volatile boolean received = false;
     private static final AtomicBoolean isRunning = new AtomicBoolean(false);
     private static volatile LocalSocket activeSocket;
 
@@ -81,7 +80,6 @@ public class NkBinderService {
 
                     Log.i("已连接至 nkBinder");
                     StatusBinderHub.setSignal(StatusBinderHub.SIGNAL_HOOK_TYPE, "nkBinder");
-                    received = true;
                     reconnectDelay = RECONNECT_BASE_DELAY_MS;
 
                     InputStream in = socket.getInputStream();
