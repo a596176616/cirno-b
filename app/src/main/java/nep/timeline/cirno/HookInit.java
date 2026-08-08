@@ -29,7 +29,7 @@ import nep.timeline.cirno.utils.ForceAppStandbyListener;
 import nep.timeline.cirno.utils.InputMethodData;
 
 public class HookInit extends XposedModule {
-    private static final int MIN_XPOSED_API = 101;
+    private static final int MIN_XPOSED_API = 102;
     private static final String PROCESS_SYSTEM_SERVER = "system_server";
     private static final String PROCESS_SYSTEM_UI = "com.android.systemui";
 
