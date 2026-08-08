@@ -72,10 +72,6 @@ public class AppRecord {
         return ++thawSeq;
     }
 
-    public int getThawSeq() {
-        return thawSeq;
-    }
-
     public synchronized void setWaitingNotificationRunnable(Runnable runnable) {
         if (waitingNotificationRunnable != null) {
             Handlers.notification.removeCallbacks(waitingNotificationRunnable);
