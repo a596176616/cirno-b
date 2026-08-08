@@ -37,6 +37,9 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew :app:assembleRelease
 
+      - name: Run lint
+        run: ./gradlew :app:lint
+
       - name: Check CI secrets
         id: secrets
         env:
