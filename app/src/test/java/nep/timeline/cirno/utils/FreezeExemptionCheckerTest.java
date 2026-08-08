@@ -8,7 +8,6 @@ import org.junit.Test;
 import org.mockito.MockedStatic;
 
 import nep.timeline.cirno.GlobalVars;
-import nep.timeline.cirno.configs.checkers.AppConfigs;
 import nep.timeline.cirno.configs.policy.FreezeExemption;
 import nep.timeline.cirno.configs.settings.ApplicationSettings;
 import nep.timeline.cirno.entity.AppRecord;
@@ -16,15 +15,22 @@ import nep.timeline.cirno.entity.AppState;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mockStatic;
 
 /**
  * FreezeExemptionChecker 优先级分支的 JVM 单元测试。
+ *
  * 设计要点：
- * 1. AppConfigs 判定走真实实现（通过注入 GlobalVars.applicationSettings 控制场景）
- * 2. 仅对依赖 Android 运行时数据源的工具类（IME/Autofill/Credential/Accessibility）用 mockStatic
- * 3. 每个 mockStatic 只出现一次（不嵌套），避免 Mockito 嵌套静态 mock 冲突
+ * 1. AppConfigs 判定走真实实现（注入 GlobalVars.applicationSettings 控制场景）
+ * 2. 依赖 Android 运行时数据源的工具类必须 mock：
+ *    - AccessibilityServiceData：真实实现依赖 TextUtils.isEmpty（stub 下返回 false，
+ *      导致对 null 值执行 split() 抛 NPE）
+ *    - AutofillData / CredentialData：静态会话表，无 Android 依赖但统一 mock 保证确定性
+ *    - InputMethodData：已确认 stub 下安全，但用例需要 true 时单独 mock
+ * 3. mockStatic 不嵌套（同一类只 mock 一次）
  */
 public class FreezeExemptionCheckerTest {
 
@@ -54,7 +60,30 @@ public class FreezeExemptionCheckerTest {
         return GlobalVars.applicationSettings;
     }
 
-    // ---- 纯状态分支（零 mock） ----
+    private static AppRecord newRecordWithUserId(int userId) {
+        ApplicationInfo info = new ApplicationInfo();
+        info.packageName = "com.test.app";
+        info.uid = 10001;
+        info.flags = 0;
+        try (MockedStatic<PKGUtils> pkg = mockStatic(PKGUtils.class)) {
+            pkg.when(() -> PKGUtils.getUserId(anyInt())).thenReturn(userId);
+            return new AppRecord(info);
+        }
+    }
+
+    /** 默认数据源：无障碍/自动填充/凭据 均无会话 */
+    private void withDataMocks(Runnable body) {
+        try (MockedStatic<AccessibilityServiceData> acc = mockStatic(AccessibilityServiceData.class);
+             MockedStatic<AutofillData> autofill = mockStatic(AutofillData.class);
+             MockedStatic<CredentialData> cred = mockStatic(CredentialData.class)) {
+            acc.when(() -> AccessibilityServiceData.isEnabledAccessibilityApp(anyString())).thenReturn(false);
+            autofill.when(() -> AutofillData.hasActiveSession(any(AppRecord.class))).thenReturn(false);
+            cred.when(() -> CredentialData.hasActiveSession(any(AppRecord.class))).thenReturn(false);
+            body.run();
+        }
+    }
+
+    // ---- 提前返回分支（零 mock） ----
 
     @Test
     public void nullRecord_returnsNull() {
@@ -75,7 +104,6 @@ public class FreezeExemptionCheckerTest {
 
     @Test
     public void visible_exemptEvenIfBlacklisted() {
-        // 优先级：visible 在 black 之前，可见即豁免（黑名单也拦不住前台应用）
         settings().blackApps.add("com.test.app#0");
         state.setVisible(true);
         assertEquals(FreezeExemption.VISIBLE, FreezeExemptionChecker.check(record));
@@ -87,57 +115,57 @@ public class FreezeExemptionCheckerTest {
         assertNull(FreezeExemptionChecker.check(record));
     }
 
+    // ---- 需走到深层判定的分支（withDataMocks） ----
+
     @Test
     public void whitelisted_exempt() {
         settings().whiteApps.add("com.test.app#0");
-        assertEquals(FreezeExemption.WHITELIST, FreezeExemptionChecker.check(record));
+        withDataMocks(() -> assertEquals(FreezeExemption.WHITELIST, FreezeExemptionChecker.check(record)));
     }
 
     @Test
     public void audio_exempt() {
         settings().backgroundPlayApps.add("com.test.app#0");
         state.setAudio(true);
-        assertEquals(FreezeExemption.AUDIO, FreezeExemptionChecker.check(record));
+        withDataMocks(() -> assertEquals(FreezeExemption.AUDIO, FreezeExemptionChecker.check(record)));
     }
 
     @Test
     public void location_exempt() {
         settings().locationUseApps.add("com.test.app#0");
         state.setLocation(true);
-        assertEquals(FreezeExemption.LOCATION, FreezeExemptionChecker.check(record));
+        withDataMocks(() -> assertEquals(FreezeExemption.LOCATION, FreezeExemptionChecker.check(record)));
     }
 
     @Test
     public void recording_exempt() {
         state.setRecording(true);
-        assertEquals(FreezeExemption.RECORDING, FreezeExemptionChecker.check(record));
+        withDataMocks(() -> assertEquals(FreezeExemption.RECORDING, FreezeExemptionChecker.check(record)));
     }
 
     @Test
     public void camera_exempt() {
         state.addCameraId("cam-1");
-        assertEquals(FreezeExemption.CAMERA, FreezeExemptionChecker.check(record));
+        withDataMocks(() -> assertEquals(FreezeExemption.CAMERA, FreezeExemptionChecker.check(record)));
     }
 
     @Test
     public void vpn_exempt() {
         state.setVpn(true);
-        assertEquals(FreezeExemption.VPN, FreezeExemptionChecker.check(record));
+        withDataMocks(() -> assertEquals(FreezeExemption.VPN, FreezeExemptionChecker.check(record)));
     }
 
     @Test
     public void networkSpeed_exempt() {
         settings().networkSpeedApps.add("com.test.app#0");
         state.setNetworkActive(true);
-        assertEquals(FreezeExemption.NETWORK_SPEED, FreezeExemptionChecker.check(record));
+        withDataMocks(() -> assertEquals(FreezeExemption.NETWORK_SPEED, FreezeExemptionChecker.check(record)));
     }
 
     @Test
     public void noExemption_returnsNull() {
-        assertNull(FreezeExemptionChecker.check(record));
+        withDataMocks(() -> assertNull(FreezeExemptionChecker.check(record)));
     }
-
-    // ---- 系统应用分支（真实 PKGUtils.isSystemApp） ----
 
     @Test
     public void systemApp_exempt() {
@@ -151,7 +179,7 @@ public class FreezeExemptionCheckerTest {
             pkg.when(() -> PKGUtils.getUserId(anyInt())).thenReturn(0);
             sysRecord = new AppRecord(sysInfo);
         }
-        assertEquals(FreezeExemption.SYSTEM, FreezeExemptionChecker.check(sysRecord));
+        withDataMocks(() -> assertEquals(FreezeExemption.SYSTEM, FreezeExemptionChecker.check(sysRecord)));
     }
 
     @Test
@@ -166,7 +194,7 @@ public class FreezeExemptionCheckerTest {
             pkg.when(() -> PKGUtils.getUserId(anyInt())).thenReturn(0);
             sysRecord = new AppRecord(sysInfo);
         }
-        assertEquals(FreezeExemption.SYSTEM, FreezeExemptionChecker.check(sysRecord));
+        withDataMocks(() -> assertEquals(FreezeExemption.SYSTEM, FreezeExemptionChecker.check(sysRecord)));
     }
 
     @Test
@@ -181,39 +209,49 @@ public class FreezeExemptionCheckerTest {
             pkg.when(() -> PKGUtils.getUserId(anyInt())).thenReturn(0);
             shellRecord = new AppRecord(info);
         }
-        assertEquals(FreezeExemption.WHITELIST, FreezeExemptionChecker.check(shellRecord));
+        withDataMocks(() -> assertEquals(FreezeExemption.WHITELIST, FreezeExemptionChecker.check(shellRecord)));
     }
 
-    // ---- Android 数据源分支（单独 mockStatic，不嵌套） ----
+    // ---- 数据源命中分支（单独 mockStatic，不嵌套） ----
 
     @Test
     public void accessibility_exempt() {
         try (MockedStatic<AccessibilityServiceData> acc = mockStatic(AccessibilityServiceData.class)) {
-            acc.when(() -> AccessibilityServiceData.isEnabledAccessibilityApp("com.test.app")).thenReturn(true);
+            acc.when(() -> AccessibilityServiceData.isEnabledAccessibilityApp(anyString())).thenReturn(true);
             assertEquals(FreezeExemption.ACCESSIBILITY, FreezeExemptionChecker.check(record));
         }
     }
 
     @Test
     public void inputMethod_exempt() {
-        try (MockedStatic<InputMethodData> ime = mockStatic(InputMethodData.class)) {
-            ime.when(() -> InputMethodData.isCurrentInputMethod(record)).thenReturn(true);
-            assertEquals(FreezeExemption.INPUT, FreezeExemptionChecker.check(record));
-        }
+        withDataMocks(() -> {
+            try (MockedStatic<InputMethodData> ime = mockStatic(InputMethodData.class)) {
+                ime.when(() -> InputMethodData.isCurrentInputMethod(record)).thenReturn(true);
+                assertEquals(FreezeExemption.INPUT, FreezeExemptionChecker.check(record));
+            }
+        });
     }
 
     @Test
     public void autofill_exempt() {
-        try (MockedStatic<AutofillData> autofill = mockStatic(AutofillData.class)) {
-            autofill.when(() -> AutofillData.hasActiveSession(record)).thenReturn(true);
+        try (MockedStatic<AccessibilityServiceData> acc = mockStatic(AccessibilityServiceData.class);
+             MockedStatic<AutofillData> autofill = mockStatic(AutofillData.class);
+             MockedStatic<CredentialData> cred = mockStatic(CredentialData.class)) {
+            acc.when(() -> AccessibilityServiceData.isEnabledAccessibilityApp(anyString())).thenReturn(false);
+            autofill.when(() -> AutofillData.hasActiveSession(any(AppRecord.class))).thenReturn(true);
+            cred.when(() -> CredentialData.hasActiveSession(any(AppRecord.class))).thenReturn(false);
             assertEquals(FreezeExemption.AUTOFILL, FreezeExemptionChecker.check(record));
         }
     }
 
     @Test
     public void credential_exempt() {
-        try (MockedStatic<CredentialData> cred = mockStatic(CredentialData.class)) {
-            cred.when(() -> CredentialData.hasActiveSession(record)).thenReturn(true);
+        try (MockedStatic<AccessibilityServiceData> acc = mockStatic(AccessibilityServiceData.class);
+             MockedStatic<AutofillData> autofill = mockStatic(AutofillData.class);
+             MockedStatic<CredentialData> cred = mockStatic(CredentialData.class)) {
+            acc.when(() -> AccessibilityServiceData.isEnabledAccessibilityApp(anyString())).thenReturn(false);
+            autofill.when(() -> AutofillData.hasActiveSession(any(AppRecord.class))).thenReturn(false);
+            cred.when(() -> CredentialData.hasActiveSession(any(AppRecord.class))).thenReturn(true);
             assertEquals(FreezeExemption.CREDENTIAL, FreezeExemptionChecker.check(record));
         }
     }
