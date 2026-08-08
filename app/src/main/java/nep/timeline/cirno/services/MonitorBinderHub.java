@@ -8,9 +8,6 @@ import android.content.pm.ProviderInfo;
 import android.content.pm.ServiceInfo;
 import android.os.SystemClock;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -28,6 +25,7 @@ import nep.timeline.cirno.provide.FrozenStateBinderFacade;
 import nep.timeline.cirno.reflect.CakeReflection;
 import nep.timeline.cirno.threads.Handlers;
 import nep.timeline.cirno.utils.FreezeExemptionChecker;
+import nep.timeline.cirno.utils.ProcUtils;
 import nep.timeline.cirno.virtuals.ProcessRecord;
 
 public final class MonitorBinderHub {
@@ -105,7 +103,7 @@ public final class MonitorBinderHub {
         }
 
         void updateCpuUsage(long currentTotalTime) {
-            long currentProcessTime = readProcessCpuTime(pid);
+            long currentProcessTime = ProcUtils.readProcessCpuTime(pid);
             if (currentProcessTime < 0 || currentTotalTime <= 0) {
                 cachedCpuUsage = 0f;
                 return;
@@ -300,77 +298,16 @@ public final class MonitorBinderHub {
         float cpuUsage = 0f;
 
         for (SystemProcessInfo proc : processes) {
-            rss += readProcessRssKb(proc.pid);
+            Long rssKb = ProcUtils.readRssFromStatusFile("/proc/" + proc.pid + "/status");
+            if (rssKb != null) {
+                rss += rssKb;
+            }
             proc.updateCpuUsage(totalCpuTime);
             cpuUsage += proc.cachedCpuUsage;
         }
 
         String cpuString = String.format(java.util.Locale.ROOT, "%.2f", cpuUsage);
         return "NOT_FROZEN[NOT_MANAGED],PROCESS_COUNT[" + processCount + "],FROZEN_COUNT[0],RSS[" + rss + "],CPU[" + cpuString + "]";
-    }
-
-    // Utility methods for reading process info
-    private static long readProcessCpuTime(int pid) {
-        if (pid <= 0) return -1;
-        String path = "/proc/" + pid + "/stat";
-        File file = new File(path);
-        if (!file.exists() || !file.canRead()) return -1;
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line = reader.readLine();
-            if (line == null) return -1;
-            int rp = line.lastIndexOf(')');
-            if (rp < 0 || rp + 3 >= line.length()) return -1;
-            String[] tail = line.substring(rp + 2).split("\\s+");
-            if (tail.length < 15) return -1;
-            long utime = Long.parseLong(tail[11]);
-            long stime = Long.parseLong(tail[12]);
-            long cutime = Long.parseLong(tail[13]);
-            long cstime = Long.parseLong(tail[14]);
-            return utime + stime + cutime + cstime;
-        } catch (Throwable ignored) {
-        }
-        return -1;
-    }
-
-    private static long readTotalCpuTime() {
-        File file = new File("/proc/stat");
-        if (!file.exists() || !file.canRead()) return -1;
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line = reader.readLine();
-            if (line == null || !line.startsWith("cpu ")) return -1;
-            String[] parts = line.split("\\s+");
-            long sum = 0;
-            for (int i = 1; i < parts.length; i++) {
-                try {
-                    sum += Long.parseLong(parts[i]);
-                } catch (NumberFormatException ignored) {
-                }
-            }
-            return sum;
-        } catch (Throwable ignored) {
-        }
-        return -1;
-    }
-
-    private static long readProcessRssKb(int pid) {
-        if (pid <= 0) return 0L;
-        try {
-            File file = new File("/proc/" + pid + "/status");
-            if (!file.exists() || !file.canRead()) return 0L;
-            try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (line.trim().startsWith("VmRSS:")) {
-                        String[] parts = line.trim().split("\\s+");
-                        if (parts.length >= 2) {
-                            return Long.parseLong(parts[1]);
-                        }
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return 0L;
     }
 
     private static void trimProcessNameCacheIfNeeded() {
@@ -478,7 +415,7 @@ public final class MonitorBinderHub {
     static final FrozenStateBinderFacade frozenStateBinder = new FrozenStateBinderFacade() {
         @Override
         public String isFrozen(String packageName, int userId) {
-            return getFrozenState(packageName, userId, readTotalCpuTime());
+            return getFrozenState(packageName, userId, ProcUtils.readTotalCpuTime());
         }
 
         private String getFrozenState(String packageName, int userId, long totalCpuTime) {
@@ -542,7 +479,7 @@ public final class MonitorBinderHub {
             if (apps == null) {
                 return result;
             }
-            long totalCpuTime = readTotalCpuTime();
+            long totalCpuTime = ProcUtils.readTotalCpuTime();
             java.util.HashMap<String, String> localCache = new java.util.HashMap<>();
             for (String entry : apps) {
                 if (entry == null || entry.isEmpty()) {

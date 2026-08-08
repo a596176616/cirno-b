@@ -10,10 +10,6 @@ import android.graphics.drawable.Drawable;
 
 import com.topjohnwu.superuser.Shell;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -379,7 +375,7 @@ public class PackageUtils {
             return 0L;
         }
 
-        Long direct = readRssFromStatusFile("/proc/" + pid + "/status");
+        Long direct = ProcUtils.readRssFromStatusFile("/proc/" + pid + "/status");
         if (direct != null) {
             return direct;
         }
@@ -402,28 +398,6 @@ public class PackageUtils {
             }
         }
         return 0L;
-    }
-
-    private static Long readRssFromStatusFile(String path) {
-        File file = new File(path);
-        if (!file.exists() || !file.canRead()) {
-            return null;
-        }
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                String trimmed = line.trim();
-                if (!trimmed.startsWith("VmRSS:")) {
-                    continue;
-                }
-                String[] parts = trimmed.split("\\s+");
-                if (parts.length >= 2) {
-                    return Long.parseLong(parts[1]);
-                }
-            }
-        } catch (IOException | NumberFormatException ignored) {
-        }
-        return null;
     }
 
     private static RunningApp parseRunningApp(String value) {
