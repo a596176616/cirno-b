@@ -143,10 +143,14 @@ public class ProcessService {
             appRecord = processRecord.getAppRecord();
             if (appRecord != null) {
                 appRecord.getProcessRecords().remove(processRecord);
-                if (appRecord.getProcessRecords().isEmpty())
+                if (appRecord.getProcessRecords().isEmpty()) {
                     appRecord.reset();
-                else
+                    // 无活跃进程后移除内存记录：卸载/重装后不继承陈旧状态，
+                    // 下次进程启动会经 AppService.get() 重建（代价：一次 PMS 查询）
+                    AppService.removeApp(appRecord.getPackageName(), appRecord.getUserId());
+                } else {
                     appRecord.setFrozen(hasFrozenProcess(appRecord));
+                }
             }
         }
         if (thawOnRemove && shouldThaw)

@@ -26,10 +26,17 @@ public class AppService {
         Map<String, AppRecord> appRecords = APP_RECORD_MAP.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
 
         return appRecords.computeIfAbsent(packageName, pkg -> {
-            ApplicationInfo applicationInfo = ActivityManagerService.getApplicationInfo(pkg, userId);
-            if (applicationInfo == null)
+            try {
+                ApplicationInfo applicationInfo = ActivityManagerService.getApplicationInfo(pkg, userId);
+                if (applicationInfo == null)
+                    return null;
+                return new AppRecord(applicationInfo);
+            } catch (Throwable e) {
+                // 反射查询临时失败：返回 null（ConcurrentHashMap 不缓存 null），下次查询自动重试，
+                // 避免异常外泄打断调用方（如 ReKernel.restoreMonitorNetApps）
+                Log.d("AppService.get failed pkg=" + pkg + " userId=" + userId, e);
                 return null;
-            return new AppRecord(applicationInfo);
+            }
         });
     }
 
@@ -87,6 +94,25 @@ public class AppService {
     public static void clearRecords() {
         APP_RECORD_MAP.clear();
         UID_RECORD_MAP.clear();
+    }
+
+    /**
+     * 移除指定应用的内存记录（应用已无活跃进程时调用）。
+     * 同时清理 uid 条目，避免卸载重装后 uid 复用读到陈旧记录。
+     */
+    public static void removeApp(String packageName, int userId) {
+        if (packageName == null || packageName.isEmpty())
+            return;
+        Map<String, AppRecord> appRecords = APP_RECORD_MAP.get(userId);
+        if (appRecords == null)
+            return;
+        AppRecord removed = appRecords.remove(packageName);
+        if (appRecords.isEmpty()) {
+            APP_RECORD_MAP.remove(userId, appRecords);
+        }
+        if (removed != null) {
+            UID_RECORD_MAP.remove(removed.getUid());
+        }
     }
 
     public static List<Map<String, Object>> saveAppStates() {
