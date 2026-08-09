@@ -19,6 +19,10 @@ Cirno 不会以任何方式强制收取费用。若需要对此应用进行二�
 
 遵循 GPL-v3 开源协议。
 
+# 来源
+
+本项目源码自 [Adkimsm/Cirno](https://github.com/Adkimsm/Cirno) 拉取，现已脱离 fork 关系独立维护。
+
 # 鸣谢
 
 原项目 [Freezer-Team/Cirno](https://github.com/Freezer-Team/Cirno)，我也參考了部分 [MoWei-2077/FrozenVS](https://github.com/MoWei-2077/FrozenVS) 与 [Anatdx/Nemuri](https://github.com/Anatdx/Nemuri) [myflavor/NoActive-V2](https://github.com/myflavor/NoActive-V2)
